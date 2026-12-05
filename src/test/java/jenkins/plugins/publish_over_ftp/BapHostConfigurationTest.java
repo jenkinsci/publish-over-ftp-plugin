@@ -27,12 +27,15 @@ package jenkins.plugins.publish_over_ftp;
 import static org.easymock.EasyMock.expect;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import hudson.FilePath;
 import hudson.model.TaskListener;
 import java.io.File;
 import java.io.IOException;
 import jenkins.plugins.publish_over.BPBuildInfo;
+import jenkins.plugins.publish_over.BapPublisherException;
 import org.apache.commons.net.ftp.FTPClient;
 import org.apache.commons.net.ftp.FTPReply;
 import org.easymock.classextension.EasyMock;
@@ -151,7 +154,29 @@ public class BapHostConfigurationTest {
         mockControl.verify();
     }
 
-    private void expectConnectAndLogin() throws Exception {
+    @Test
+    public void testDisconnectWhenLoginThrows() throws Exception {
+        expectConnect();
+        expect(mockFTPClient.login(bapFtpHostConfiguration.getUsername(), bapFtpHostConfiguration.getPassword()))
+                .andThrow(new IOException("connection reset"));
+        expect(mockFTPClient.isConnected()).andReturn(true);
+        mockFTPClient.disconnect();
+
+        assertCreateSessionFails("connection reset");
+    }
+
+    @Test
+    public void testNoConnectionWithoutHostname() throws Exception {
+        bapFtpHostConfiguration.setHostname("  ");
+        mockFTPClient.setDefaultTimeout(bapFtpHostConfiguration.getTimeout());
+        mockFTPClient.setDataTimeout(bapFtpHostConfiguration.getTimeout());
+        // no connect(): FTPClient would reach the loopback address
+        expect(mockFTPClient.isConnected()).andReturn(false).anyTimes();
+
+        assertCreateSessionFails(Messages.exception_hostnameMissing(bapFtpHostConfiguration.getName()));
+    }
+
+    private void expectConnect() throws Exception {
         mockFTPClient.setDefaultTimeout(bapFtpHostConfiguration.getTimeout());
         mockFTPClient.setDataTimeout(bapFtpHostConfiguration.getTimeout());
         mockFTPClient.connect(bapFtpHostConfiguration.getHostname(), bapFtpHostConfiguration.getPort());
@@ -161,8 +186,20 @@ public class BapHostConfigurationTest {
         } else {
             mockFTPClient.enterLocalPassiveMode();
         }
+    }
+
+    private void expectConnectAndLogin() throws Exception {
+        expectConnect();
         expect(mockFTPClient.login(bapFtpHostConfiguration.getUsername(), bapFtpHostConfiguration.getPassword()))
                 .andReturn(true);
+    }
+
+    private void assertCreateSessionFails(final String expectedMessage) {
+        mockControl.replay();
+        final BapPublisherException failure =
+                assertThrows(BapPublisherException.class, () -> bapFtpHostConfiguration.createClient(buildInfo));
+        assertTrue(failure.getMessage(), failure.getMessage().contains(expectedMessage));
+        mockControl.verify();
     }
 
     private BapFtpClient assertCreateSession() throws IOException {

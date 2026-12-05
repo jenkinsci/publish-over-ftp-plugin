@@ -1,0 +1,9 @@
+unclassified:
+  ftpPublisher:
+    hostConfigurations:
+      - name: "only-host"
+        hostname: "only.example.test"
+        username: "jenkins"
+        encryptedPassword: "minimal-secret"
+    defaults:
+      pluginDefaults: {}

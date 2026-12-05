@@ -24,6 +24,7 @@
 
 package jenkins.plugins.publish_over_ftp;
 
+import hudson.Util;
 import hudson.model.Describable;
 import jenkins.model.Jenkins;
 import jenkins.plugins.publish_over.BPTransfer;
@@ -84,7 +85,8 @@ public class BapFtpTransfer extends BPTransfer implements Describable<BapFtpTran
                 cleanRemote,
                 noDefaultExcludes,
                 makeEmptyDirs,
-                patternSeparator);
+                // null selects the default separator; an empty one would split the patterns into single characters
+                Util.fixEmpty(patternSeparator));
         this.asciiMode = asciiMode;
     }
 

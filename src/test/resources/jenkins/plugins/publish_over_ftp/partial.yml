@@ -1,0 +1,11 @@
+unclassified:
+  ftpPublisher:
+    hostConfigurations:
+      - name: "no-timeout-host"
+        hostname: "no-timeout.example.test"
+        username: "jenkins"
+        timeout: 0
+    defaults:
+      overrideDefaults:
+        overrideRetry:
+          retries: 3

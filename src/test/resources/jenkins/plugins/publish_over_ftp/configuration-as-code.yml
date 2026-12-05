@@ -6,26 +6,49 @@ unclassified:
         username: "jenkins"
         encryptedPassword: "ftp-secret"
         remoteRootDir: "artifacts/releases"
-        port: 21
+        port: 2121
         timeout: 45000
         useActiveData: true
-        controlEncoding: "UTF-8"
-        disableMakeNestedDirs: true
+        controlEncoding: "ISO-8859-1"
+        disableMakeNestedDirs: false
         disableRemoteVerification: true
         useFtpOverTls: true
         useImplicitTls: false
+        trustedCertificate: |
+          -----BEGIN CERTIFICATE-----
+          MIIBcjCCARgCCQCCbsVGaoPR8jAKBggqhkjOPQQDAjBAMRkwFwYDVQQDDBBmdHAu
+          ZXhhbXBsZS50ZXN0MSMwIQYDVQQKDBpTeW50aGV0aWMgdGVzdCBjZXJ0aWZpY2F0
+          ZTAgFw0yNjEyMDUxNDM5MzhaGA8yMTI2MTExMTE0MzkzOFowQDEZMBcGA1UEAwwQ
+          ZnRwLmV4YW1wbGUudGVzdDEjMCEGA1UECgwaU3ludGhldGljIHRlc3QgY2VydGlm
+          aWNhdGUwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAS8eSecFKc1xXeSb3jN6cao
+          u0dGyEuvg11z+dohrAIwsJy6HvkOFQ2PUyD7KgENPWa4QXZXvPwylgJ+Sg/K5YVX
+          MAoGCCqGSM49BAMCA0gAMEUCIBH/jE9G6cpwRO/b+YcimOBXd1tnbMyUbTflz/D/
+          PnhLAiEA60FtNs7N714YrQc7pt8TRXHobFDxvyEGi4nd5zvCVoE=
+          -----END CERTIFICATE-----
+      - name: "implicit-tls"
+        hostname: "secure.example.test"
+        username: "deploy"
+        encryptedPassword: "ftps-secret"
+        remoteRootDir: "/srv/releases"
+        port: 990
+        timeout: 0
+        useActiveData: false
+        disableMakeNestedDirs: true
+        disableRemoteVerification: false
+        useFtpOverTls: true
+        useImplicitTls: true
     defaults:
       overrideDefaults:
         overrideInstanceConfig:
           alwaysPublishFromMaster: true
-          continueOnError: true
+          continueOnError: false
           failOnError: true
         overrideParamPublish:
           parameterName: "FTP_PUBLISH"
         overridePublisher:
           configName: "primary"
           useWorkspaceInPromotion: true
-          usePromotionTimestamp: true
+          usePromotionTimestamp: false
           verbose: true
         overridePublisherLabel:
           label: "release"
@@ -36,11 +59,11 @@ unclassified:
           sourceFiles: "target/*.zip"
           excludes: "target/*-sources.zip"
           removePrefix: "target"
-          remoteDirectory: "builds"
+          remoteDirectory: "'builds/'yyyy-MM-dd"
           flatten: true
           remoteDirectorySDF: true
-          cleanRemote: true
-          asciiMode: true
-          noDefaultExcludes: true
+          cleanRemote: false
+          asciiMode: false
+          noDefaultExcludes: false
           makeEmptyDirs: true
-          patternSeparator: "[, ]+"
+          patternSeparator: "[;]+"

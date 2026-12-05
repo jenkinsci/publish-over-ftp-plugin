@@ -25,6 +25,7 @@
 package jenkins.plugins.publish_over_ftp.options;
 
 import hudson.Extension;
+import hudson.Util;
 import hudson.model.Describable;
 import hudson.model.Descriptor;
 import jenkins.model.Jenkins;
@@ -111,8 +112,14 @@ public class FtpOverrideTransferDefaults implements FtpTransferOptions, Describa
         return makeEmptyDirs;
     }
 
+    /**
+     * Returns the pattern separator that the job configuration forms start with. An unset or empty one serves the
+     * plugin default: a job saved with an empty separator would split its Source files pattern into single characters.
+     */
     public String getPatternSeparator() {
-        return patternSeparator;
+        return Util.fixEmpty(patternSeparator) == null
+                ? FtpPluginDefaults.GLOBAL_DEFAULTS.getPatternSeparator()
+                : patternSeparator;
     }
 
     public FtpOverrideTransferDefaultsDescriptor getDescriptor() {

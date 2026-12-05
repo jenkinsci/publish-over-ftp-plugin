@@ -35,7 +35,7 @@
         <poj:checkbox title="${m.failOnError()}" default="${defaults.instanceConfig.failOnError}"/>
     </f:entry>
     <f:entry field="alwaysPublishFromMaster">
-        <poj:checkbox title="${m.alwaysPublishFromMaster()}" default="${defaults.instanceConfig.failOnError}"/>
+        <poj:checkbox title="${m.alwaysPublishFromMaster()}" default="${defaults.instanceConfig.alwaysPublishFromMaster}"/>
     </f:entry>
 
 </j:jelly>

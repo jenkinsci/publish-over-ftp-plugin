@@ -218,8 +218,6 @@ class ConfigurationAsCodeTest {
             throws Exception {
         String name = "      - name: \"rejected\"";
         String hostname = "        hostname: \"rejected.example.test\"";
-        String fullConfiguration = Files.readString(
-                Path.of(getClass().getResource("configuration-as-code.yml").toURI()));
 
         // YAML -> the reason it is rejected for
         Map<String, String> invalid = new LinkedHashMap<>();
@@ -243,9 +241,9 @@ class ConfigurationAsCodeTest {
         invalid.put(
                 yaml(HOSTS, name, hostname, "        controlEncoding: \"no-such-charset\""),
                 "controlEncoding that is not supported");
-        // a folded block joins the lines of the certificate with spaces
+        // not a valid certificate in a folded block (>): whether its single line parses depends on the JDK
         invalid.put(
-                fullConfiguration.replace("trustedCertificate: |", "trustedCertificate: >"),
+                yaml(HOSTS, name, hostname, "        trustedCertificate: \"not a certificate\""),
                 "trustedCertificate that is not a PEM encoded X.509 certificate");
         invalid.put(
                 yaml(DEFAULTS, "        overrideRetry:", "          retryDelay: -5"),

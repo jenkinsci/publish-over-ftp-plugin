@@ -157,11 +157,13 @@ public class BapFtpHostConfiguration extends BPHostConfiguration<BapFtpClient, S
 
     @Override
     public BapFtpClient createClient(final BPBuildInfo buildInfo) {
-        final BapFtpClient client;
+        BapFtpClient client = null;
         try {
             client = new BapFtpClient(createFTPClient(), buildInfo);
             init(client);
         } catch (Exception e) {
+            // the connection may already be open, for example when logging in or changing directory failed
+            if (client != null) client.disconnectQuietly();
             throw new BapPublisherException(
                     Messages.exception_failedToCreateClient(e.getClass().getName() + ": " + e.getLocalizedMessage()),
                     e);
@@ -267,10 +269,13 @@ public class BapFtpHostConfiguration extends BPHostConfiguration<BapFtpClient, S
 
     private void connect(final BapFtpClient client) throws IOException {
         final FTPClient ftpClient = client.getFtpClient();
-        ftpClient.connect(getHostnameTrimmed(), getPort());
+        final String hostname = getHostnameTrimmed();
+        // without a hostname FTPClient connects to the loopback address and sends it the credentials
+        if (hostname == null) exception(client, Messages.exception_hostnameMissing(getName()));
+        ftpClient.connect(hostname, getPort());
         final int responseCode = ftpClient.getReplyCode();
         if (!FTPReply.isPositiveCompletion(responseCode)) {
-            exception(client, Messages.exception_connectFailed(getHostnameTrimmed(), getPort(), responseCode));
+            exception(client, Messages.exception_connectFailed(hostname, getPort(), responseCode));
         }
         setDataTransferMode(ftpClient);
         setDataChannelProtection(ftpClient);

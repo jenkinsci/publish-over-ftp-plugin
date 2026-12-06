@@ -31,7 +31,12 @@ import hudson.tasks.BuildStepDescriptor;
 import hudson.tasks.Publisher;
 import hudson.util.CopyOnWriteList;
 import hudson.util.FormValidation;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import jenkins.model.Jenkins;
 import jenkins.plugins.publish_over.BPBuildInfo;
 import jenkins.plugins.publish_over.BPInstanceConfig;
@@ -44,6 +49,7 @@ import jenkins.plugins.publish_over_ftp.options.FtpDefaults;
 import jenkins.plugins.publish_over_ftp.options.FtpPluginDefaults;
 import net.sf.json.JSONObject;
 import org.kohsuke.accmod.restrictions.suppressions.SuppressRestrictedWarnings;
+import org.kohsuke.stapler.DataBoundSetter;
 import org.kohsuke.stapler.StaplerRequest;
 import org.kohsuke.stapler.interceptor.RequirePOST;
 
@@ -54,6 +60,8 @@ import org.kohsuke.stapler.interceptor.RequirePOST;
 })
 public class BapFtpPublisherPluginDescriptor extends BuildStepDescriptor<Publisher> {
 
+    private static final Logger LOGGER = Logger.getLogger(BapFtpPublisherPluginDescriptor.class.getName());
+
     /** prevent complaints from XStream */
     @Deprecated
     private transient BPPluginDescriptor.BPDescriptorMessages msg;
@@ -62,7 +70,8 @@ public class BapFtpPublisherPluginDescriptor extends BuildStepDescriptor<Publish
     private transient Class hostConfigClass;
 
     private final CopyOnWriteList<BapFtpHostConfiguration> hostConfigurations = new CopyOnWriteList<>();
-    private FtpDefaults defaults;
+    // read by the job configuration forms while JCasC or the global configuration form replaces it
+    private volatile FtpDefaults defaults;
 
     public BapFtpPublisherPluginDescriptor() {
         super(BapFtpPublisherPlugin.class);
@@ -72,6 +81,17 @@ public class BapFtpPublisherPluginDescriptor extends BuildStepDescriptor<Publish
 
     public FtpDefaults getDefaults() {
         return defaults;
+    }
+
+    /**
+     * Sets the defaults that the job configuration forms start with. The change is not written to disk: JCasC and
+     * {@link #configure(StaplerRequest, JSONObject)} save afterwards, other callers must call {@link #save()}.
+     *
+     * @param defaults the new defaults, or {@code null} for the plugin defaults.
+     */
+    @DataBoundSetter
+    public void setDefaults(final FtpDefaults defaults) {
+        this.defaults = defaults == null ? new FtpPluginDefaults() : defaults;
     }
 
     public String getDisplayName() {
@@ -86,9 +106,38 @@ public class BapFtpPublisherPluginDescriptor extends BuildStepDescriptor<Publish
         return hostConfigurations.getView();
     }
 
+    /**
+     * Replaces the whole list of host configurations. The change is not written to disk: JCasC and
+     * {@link #configure(StaplerRequest, JSONObject)} save afterwards, other callers must call {@link #save()}.
+     *
+     * @param hostConfigurations the new list of host configurations, or {@code null} for none.
+     */
+    @DataBoundSetter
+    public void setHostConfigurations(final List<BapFtpHostConfiguration> hostConfigurations) {
+        final List<BapFtpHostConfiguration> newConfigurations = new ArrayList<>();
+        final Set<String> names = new HashSet<>();
+        if (hostConfigurations != null) {
+            for (BapFtpHostConfiguration configuration : hostConfigurations) {
+                if (configuration == null) {
+                    continue;
+                }
+                if (!names.add(configuration.getName())) {
+                    // jobs look a host up by name, so they only ever reach the first one
+                    LOGGER.log(
+                            Level.WARNING,
+                            "More than one FTP host configuration is named [{0}], only the first one is used",
+                            configuration.getName());
+                }
+                newConfigurations.add(configuration);
+            }
+        }
+        this.hostConfigurations.replaceBy(newConfigurations);
+    }
+
     public BapFtpHostConfiguration getConfiguration(final String name) {
         for (BapFtpHostConfiguration configuration : hostConfigurations) {
-            if (configuration.getName().equals(name)) {
+            // a host saved without a name must not break the lookup of the hosts that follow it
+            if (name != null && name.equals(configuration.getName())) {
                 return configuration;
             }
         }
@@ -96,9 +145,9 @@ public class BapFtpPublisherPluginDescriptor extends BuildStepDescriptor<Publish
     }
 
     public boolean configure(final StaplerRequest request, final JSONObject formData) {
-        hostConfigurations.replaceBy(request.bindJSONToList(BapFtpHostConfiguration.class, formData.get("instance")));
+        setHostConfigurations(request.bindJSONToList(BapFtpHostConfiguration.class, formData.get("instance")));
         if (isEnableOverrideDefaults())
-            defaults = request.bindJSON(FtpDefaults.class, formData.getJSONObject("defaults"));
+            setDefaults(request.bindJSON(FtpDefaults.class, formData.getJSONObject("defaults")));
         save();
         return true;
     }

@@ -148,6 +148,94 @@ available.
 [see Publish Over ... for common options for
 Promotions](https://wiki.jenkins.io/display/JENKINS/Publish+Over#PublishOver-promotions)
 
+## Configuration as Code (JCasC)
+
+All of the system configuration described above (FTP server host configurations and the plugin/override defaults) can be managed with the [Jenkins Configuration as Code plugin](https://plugins.jenkins.io/configuration-as-code/) instead of the UI. This requires the Configuration as Code plugin version `2117.vc05a_0b_e6b_f4e` or later.
+
+Host configurations and defaults live under `unclassified.ftpPublisher`. A host needs a `name` and a `hostname`, everything else is optional:
+
+```yaml
+unclassified:
+  ftpPublisher:
+    hostConfigurations:
+      - name: "primary"
+        hostname: "files.example.com"
+        username: "jenkins"
+        encryptedPassword: "${FTP_PASSWORD}"
+```
+
+The next example sets every attribute except `trustedCertificate`, which is shown in the notes:
+
+```yaml
+unclassified:
+  ftpPublisher:
+    hostConfigurations:
+      - name: "primary"
+        hostname: "files.example.com"
+        username: "jenkins"
+        encryptedPassword: "${FTP_PASSWORD}"
+        remoteRootDir: "artifacts/releases"
+        port: 21
+        timeout: 45000
+        useActiveData: false
+        controlEncoding: "UTF-8"
+        disableMakeNestedDirs: false
+        disableRemoteVerification: false
+        useFtpOverTls: true
+        useImplicitTls: false
+    defaults:
+      overrideDefaults:
+        overrideInstanceConfig:
+          alwaysPublishFromMaster: false
+          continueOnError: false
+          failOnError: true
+        overrideParamPublish:
+          parameterName: "FTP_PUBLISH"
+        overridePublisher:
+          configName: "primary"
+          useWorkspaceInPromotion: false
+          usePromotionTimestamp: false
+          verbose: true
+        overridePublisherLabel:
+          label: "release"
+        overrideRetry:
+          retries: 4
+          retryDelay: 15000
+        overrideTransfer:
+          sourceFiles: "target/*.zip"
+          excludes: "target/*-sources.zip"
+          removePrefix: "target"
+          remoteDirectory: "builds"
+          flatten: true
+          remoteDirectorySDF: false
+          cleanRemote: false
+          asciiMode: false
+          noDefaultExcludes: false
+          makeEmptyDirs: false
+          patternSeparator: "[, ]+"
+```
+
+Notes:
+
+-   `hostConfigurations` replaces the whole list of FTP servers on every apply. Every host needs a `name` and a `hostname`; a host without one is rejected and the configuration is left unchanged. Give every host its own name: jobs look a host up by name, so they only reach the first of two hosts with the same name.
+-   `port` and `timeout` take the same defaults as the UI when omitted: `21` and `300000` (milliseconds). `timeout: 0` is kept as written and disables the timeout. A `port` outside 1 to 65535, a negative `timeout`, and a number or `true`/`false` value that cannot be read (for example `port: "ftp"` or `useFtpOverTls: "enabled"`) are rejected.
+-   `useImplicitTls: true` only has an effect together with `useFtpOverTls: true`, and is rejected without it. `trustedCertificate` takes the PEM text of a server certificate to trust. Write it as a literal block (`|`), which keeps the line breaks:
+
+    ```yaml
+            useFtpOverTls: true
+            trustedCertificate: |
+              -----BEGIN CERTIFICATE-----
+              MIIB...
+              -----END CERTIFICATE-----
+    ```
+
+-   `encryptedPassword` accepts plain text (encrypted on save) or a [JCasC secret source](https://github.com/jenkinsci/configuration-as-code-plugin/blob/master/docs/features/secrets.adoc) reference such as `${FTP_PASSWORD}` so the credential isn't committed in plain text. When exporting the current configuration with the "View Configuration" feature, the password is emitted back as an already-encrypted value and never in plain text. An exported value can only be decrypted by the controller that exported it, so use a secret source reference in YAML that is shared between controllers.
+-   JCasC replaces a secret source reference that it cannot resolve with an empty string and logs a warning. Make sure that `${FTP_PASSWORD}` is defined, otherwise the host is saved with an empty password.
+-   JCasC resolves `${...}` in every string when it loads the YAML. To pass a build variable through to the jobs in `overrideTransfer` (for example in `remoteDirectory`), escape it as `^${BUILD_NUMBER}`.
+-   Quote text values. JCasC ignores an unquoted value that YAML reads as a decimal number, such as `1.5` or `1e3`.
+-   `defaults` accepts either `pluginDefaults: {}` (use the global publish-over defaults unchanged) or `overrideDefaults:` (override one or more of the six option groups shown above) - only set the groups, and the fields inside a group, that you want to override. The rest fall back to the plugin defaults.
+-   A key that the YAML leaves out is not changed. Without `hostConfigurations` the FTP servers already configured on the controller are kept, including after the `ftpPublisher` section is removed from the YAML. Use `hostConfigurations: []` to remove them all.
+
 ## Release Notes
 
 See the [changelog](./CHANGELOG.md).
